@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Al-Ahliyya Amman University - Campus Boarders Map</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #map { height: 100vh; width: 100vw; }
+    .info-panel {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 12px 16px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      max-width: 280px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .info-panel h2 { margin: 0 0 8px 0; font-size: 16px; color: #222; }
+    .info-panel .ar { direction: rtl; color: #555; margin-bottom: 8px; }
+    .info-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; }
+    .info-panel dt { color: #666; font-weight: 500; }
+    .info-panel dd { margin: 0; color: #111; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="info-panel">
+    <h2>Al-Ahliyya Amman University</h2>
+    <div class="ar">جامعة عمان الأهلية</div>
+    <dl>
+      <dt>Area</dt><dd>220,866.49 m&sup2;</dd>
+      <dt>Hectares</dt><dd>~22.09 ha</dd>
+      <dt>Location</dt><dd>Salt, Jordan</dd>
+    </dl>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const map = L.map('map').setView([32.0928, 35.7747], 17);
+
+    const satellite = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        attribution:
+          'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+      }
+    ).addTo(map);
+
+    const streets = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {
+        maxZoom: 19,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }
+    );
+
+    L.control
+      .layers(
+        { Satellite: satellite, Streets: streets },
+        {},
+        { position: 'topleft' }
+      )
+      .addTo(map);
+
+    fetch('borders.geojson')
+      .then((r) => r.json())
+      .then((geojson) => {
+        const layer = L.geoJSON(geojson, {
+          style: {
+            color: '#FFC107',
+            weight: 3,
+            opacity: 1,
+            fillColor: '#FFC107',
+            fillOpacity: 0.15,
+          },
+          onEachFeature: (feature, layer) => {
+            const p = feature.properties || {};
+            layer.bindPopup(
+              `<strong>${p.name || 'Boundary'}</strong>` +
+                (p.name_ar ? `<br/><span dir="rtl">${p.name_ar}</span>` : '') +
+                (p.area_m2 ? `<br/>Area: ${p.area_m2.toLocaleString()} m&sup2;` : '')
+            );
+          },
+        }).addTo(map);
+
+        geojson.features.forEach((feature) => {
+          (feature.geometry.coordinates[0] || []).forEach(([lng, lat]) => {
+            L.circleMarker([lat, lng], {
+              radius: 4,
+              color: '#fff',
+              weight: 1.5,
+              fillColor: '#FFC107',
+              fillOpacity: 1,
+            }).addTo(map);
+          });
+        });
+
+        map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+      })
+      .catch((err) => {
+        console.error('Failed to load borders.geojson', err);
+      });
+  </script>
+</body>
+</html>
